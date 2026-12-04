@@ -159,6 +159,9 @@ textarea#csvfallback{width:100%;height:140px;font-family:var(--f-mono);font-size
 .axchip{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 9px;cursor:pointer}
 .axchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .axchip small{opacity:.7;margin-left:3px}
+.detail.compact{max-height:none;gap:4px;padding:7px 10px}
+.pickbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px}
+.pickbar .ly{font-family:var(--f-mono);font-size:11.5px;color:var(--ink-2)}
 .lnbox{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:5px}
 .lnbox .hd{font-size:12px;color:var(--ink-2)}.lnbox .hd span{color:var(--ink-3)}
 .lnrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 6px}
@@ -209,7 +212,7 @@ td.chk,th.chk{width:28px;text-align:center;padding-inline:4px}
     <img class="an-logo" id="anLogo" alt="Arpent-Nord construction" width="57" height="46"><img class="mt-logo" id="mtLogo" alt="MECATECH Arpentage" width="78" height="46">
     <div class="brand">
       <h1>Contrôle d'implantation</h1>
-      <span>Points levés comparés au plan DXF ou LandXML · écarts par élément · PM / EC · <span title="Version de l'application">v2.5.2 (2026-12-04)</span></span>
+      <span>Points levés comparés au plan DXF ou LandXML · écarts par élément · PM / EC · <span title="Version de l'application">v2.5.4 (2026-12-04)</span></span>
     </div>
     <div class="seg" role="group" aria-label="Mode de traitement">
       <button id="m2d" aria-pressed="true" title="Contrôle planimétrique (E, N)">2D</button>
@@ -854,8 +857,8 @@ function detectAxes(){
   S.axes=[...found,...manual];
   return found.length;
 }
-function pickSegment(sx,sy){
-  if(!S.dxf) return null; let best=null, bd=10;
+function pickSegment(sx,sy,tol){
+  if(!S.dxf) return null; let best=null, bd=tol||10;
   for(const ly of Object.values(S.dxf.layers)){
     if(S.layerOn[ly.name]===false) continue; const G=ly.segs;
     for(let k=0;k<G.length;k+=6){
@@ -1182,17 +1185,17 @@ function endPtr(e){
   }
   if(drag && !drag.moved){
     if(S.pickLines){
-      const p=ALL.find(q=>q.uid===S.pickLines), s=pickSegment(e.offsetX,e.offsetY);
+      const p=ALL.find(q=>q.uid===S.pickLines), s=pickSegment(e.offsetX,e.offsetY,e.pointerType==='touch'||e.pointerType==='pen'?24:10);
       if(!p){ S.pickLines=null; setPickCursor(); }
       else if(!s) toast('Aucune ligne sous le curseur');
       else { const l=segToLine(s); if(p.lines.some(m=>sameSeg(m,l))) toast('Ligne déjà choisie');
-        else { p.lines.push(l); if(p.lines.length>=2){ S.pickLines=null; setPickCursor(); } toast('Ligne '+s.layer+' ajoutée'+(S.pickLines?' : cliquez la deuxième ligne, ou Échap':'')); recompute(); } }
+        else { p.lines.push(l); if(p.lines.length>=2){ S.pickLines=null; setPickCursor(); } toast('Ligne '+s.layer+' ajoutée'+(S.pickLines?' : touchez la deuxième, ou Terminer':'')); recompute(); } }
       drag=null; return;
     }
     if(S.pickPin){
-      const ax=pickAxisAt(e.offsetX,e.offsetY), s=ax?null:pickSegment(e.offsetX,e.offsetY);
+      const tl=e.pointerType==='touch'||e.pointerType==='pen'?24:10, ax=pickAxisAt(e.offsetX,e.offsetY,tl), s=ax?null:pickSegment(e.offsetX,e.offsetY,tl);
       if(ax) togglePin({axis:ax.id}); else if(s) togglePin(segToLine(s)); else { toast('Aucun axe ni ligne sous le curseur'); drag=null; return; }
-      S.pickPin=false; setPickCursor(); persist(); renderPins(); draw(); drag=null; return;
+      S.pickPin=false; setPickCursor(); persist(); renderPins(); renderDetail(); draw(); drag=null; return;
     }
     if(S.pickAxis){
       const s=pickSegment(e.offsetX,e.offsetY);
@@ -1219,8 +1222,8 @@ function pick(sx,sy,add){
 
 /* ---------- Axe guide : axe ou ligne gardé en surbrillance sur toute la vue ---------- */
 function setPickCursor(){ cv.style.cursor = (S.pickLines||S.pickPin||S.pickAxis) ? 'crosshair' : ''; }
-function pickAxisAt(sx,sy){
-  let ba=null, bd=10;
+function pickAxisAt(sx,sy,tol){
+  let ba=null, bd=tol||10;
   for(const a of S.axes){ const g=axGeom(a), p1=toS(g.x1,g.y1), p2=toS(g.x2,g.y2), dx=p2[0]-p1[0], dy=p2[1]-p1[1], l2=dx*dx+dy*dy||1; let t=((sx-p1[0])*dx+(sy-p1[1])*dy)/l2; t=t<0?0:t>1?1:t; const d=Math.hypot(p1[0]+t*dx-sx,p1[1]+t*dy-sy); if(d<bd){ bd=d; ba=a; } }
   return ba;
 }
@@ -1939,6 +1942,15 @@ function renderDetail(){
     return;
   }
   const p=sel[0], r=p.res;
+  el.classList.toggle('compact', S.pickLines===p.uid);
+  if(S.pickPin){ el.hidden=true; return; }
+  if(S.pickLines===p.uid){
+    const n=(p.lines||[]).length;
+    el.innerHTML=`<div class="pickbar"><span><b class="mono">${esc(p.id)}</b> · touchez la ligne ${n+1} autour du point <span class="ct">(${n}/2)</span></span>
+      ${(p.lines||[]).map(l=>`<span class="ly">✓ ${esc(l.layer)}</span>`).join('')}
+      <button class="btn small primary" data-lnpick style="margin-left:auto">Terminer</button></div>`;
+    return;
+  }
   const is3D=S.mode==='3D';
   let h=`<h3><span class="mono">${esc(p.id)}</span> ${pill(p.status)} ${p.dupGroup?'<span class="pill dup">doublon</span>':''}<button class="btn small" data-close style="margin-left:auto" aria-label="Fermer">×</button></h3>
     <div style="font-size:12.5px;color:var(--ink-2)">${esc(p.desc)||'<i>sans description</i>'} · ${esc(p.file)}</div>
@@ -1978,7 +1990,7 @@ function renderDetail(){
 $('#detail').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.close!=null){ S.sel.clear(); S.pickLines=null; setPickCursor(); refreshSel(); return; }
-  if(b.dataset.lnpick!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); S.pickLines = S.pickLines===p.uid ? null : p.uid; S.pickPin=false; S.pickAxis=false; setPickCursor(); renderDetail(); renderPins(); if(S.pickLines) toast('Cliquez la ou les lignes autour du point (Échap pour terminer)'); return; }
+  if(b.dataset.lnpick!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); S.pickLines = S.pickLines===p.uid ? null : p.uid; S.pickPin=false; S.pickAxis=false; setPickCursor(); if(S.pickLines){ V.cx=p.x; V.cy=p.y; draw(); } renderDetail(); renderPins(); if(S.pickLines) toast('Touchez la ou les lignes autour du point'); return; }
   if(b.dataset.lnclr!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); p.lines=[]; S.pickLines=null; setPickCursor(); recompute(); return; }
   if(b.dataset.lndel!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); p.lines.splice(+b.dataset.lndel,1); recompute(); return; }
   if(b.dataset.tax){ const p=ALL.find(q=>S.sel.has(q.uid)); const id=b.dataset.tax; p.axes = p.axes.includes(id) ? p.axes.filter(i=>i!==id) : [...p.axes,id]; recompute(); return; }
@@ -2033,6 +2045,26 @@ async function addFiles(list){
 $('#fLx').addEventListener('change',e=>{ if(e.target.files.length) addFiles([...e.target.files]); e.target.value=''; });
 $('#fDxf').addEventListener('change',e=>{ if(e.target.files.length) addFiles([...e.target.files]); e.target.value=''; });
 $('#fPts').addEventListener('change',e=>{ if(e.target.files.length) addFiles([...e.target.files]); e.target.value=''; });
+/* Dernier dossier utilisé : là où le navigateur le permet (sélecteur de fichiers du système, Chrome/Edge),
+   le choix suivant s'ouvre dans le dossier du dernier fichier choisi, un souvenir par type de fichier.
+   Ailleurs (ex. tablette Android sans ce sélecteur), le champ de fichier habituel est utilisé. */
+const PICK_KINDS={fDxf:{id:'ci-plans',multiple:false,types:[{description:'Plan DXF',accept:{'application/dxf':['.dxf']}}]},
+  fLx:{id:'ci-landxml',multiple:true,types:[{description:'LandXML',accept:{'application/xml':['.xml','.landxml']}}]},
+  fPts:{id:'ci-leves',multiple:true,types:[{description:'Points levés',accept:{'text/plain':['.txt','.csv','.xyz','.asc','.pts']}}]},
+  fDos:{id:'ci-dossiers',multiple:false,types:[{description:'Dossier d\'implantation',accept:{'application/json':['.json']}}]}};
+for(const [fid,k] of Object.entries(PICK_KINDS)){
+  const inp=$('#'+fid), lbl=inp&&inp.closest('label'); if(!lbl) continue;
+  lbl.addEventListener('click',async e=>{
+    if(typeof window.showOpenFilePicker!=='function' || e.target===inp) return;
+    e.preventDefault();
+    let hs;
+    try{ const last=await anIdb.get('last-'+k.id); hs=await window.showOpenFilePicker({id:k.id, multiple:k.multiple, types:k.types, excludeAcceptAllOption:false, ...(last?{startIn:last}:{})}); }
+    catch(err){ if(err&&err.name==='AbortError') return; try{ hs=await window.showOpenFilePicker({id:k.id, multiple:k.multiple, types:k.types}); }catch(err2){ if(err2&&err2.name==='AbortError') return; inp.click(); return; } }
+    if(!hs||!hs.length) return;
+    anIdb.set('last-'+k.id, hs[0]);
+    try{ addFiles(await Promise.all(hs.map(h=>h.getFile()))); }catch(err){ toast('Lecture impossible : '+err.message+' (fichier OneDrive non téléchargé ?)'); }
+  });
+}
 let dragDepth=0;
 window.addEventListener('dragenter',e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){ dragDepth++; $('#drop').hidden=false; } });
 window.addEventListener('dragleave',()=>{ dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) $('#drop').hidden=true; });
