@@ -149,7 +149,7 @@ textarea#csvfallback{width:100%;height:140px;font-family:var(--f-mono);font-size
   .panel{max-height:none}
   .pane{max-height:75vh}
 }
-.axrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
+.axrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
 .axrow.on{border-color:var(--accent);background:var(--accent-soft)}
 .axrow input[type=text]{font-family:var(--f-mono);font-weight:500;width:80px}
 .axrow .meta{font-size:11.5px;color:var(--ink-3);font-family:var(--f-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -159,6 +159,15 @@ textarea#csvfallback{width:100%;height:140px;font-family:var(--f-mono);font-size
 .axchip{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 9px;cursor:pointer}
 .axchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .axchip small{opacity:.7;margin-left:3px}
+.lnbox{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:5px}
+.lnbox .hd{font-size:12px;color:var(--ink-2)}.lnbox .hd span{color:var(--ink-3)}
+.lnrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.lnrow .ly{font-family:var(--f-mono);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnrow .vals{grid-column:1/-1;font-family:var(--f-mono);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.lnrow input{width:62px;font-family:var(--f-mono);font-size:12px;padding:1px 4px}
+.lnrow .x{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:var(--ink-3)}
+.pinchip{font-family:var(--f-mono);font-size:12px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:999px;padding:2px 8px;cursor:pointer}
+.axrow button[data-axpin]{filter:grayscale(1);opacity:.45;border-radius:5px}.axrow button[data-axpin][aria-pressed="true"]{filter:none;opacity:1;background:var(--accent-soft)}
 .axres{font-size:12px;font-family:var(--f-mono);display:grid;grid-template-columns:auto 1fr;gap:1px 10px}
 .modal .sheet.mbody{background:var(--surface);color:var(--ink);max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 #mmodal .bar2{max-width:760px;width:100%;margin:0 auto}
@@ -200,7 +209,7 @@ td.chk,th.chk{width:28px;text-align:center;padding-inline:4px}
     <img class="an-logo" id="anLogo" alt="Arpent-Nord construction" width="57" height="46"><img class="mt-logo" id="mtLogo" alt="MECATECH Arpentage" width="78" height="46">
     <div class="brand">
       <h1>Contrôle d'implantation</h1>
-      <span>Points levés comparés au plan DXF ou LandXML · écarts par élément · PM / EC · <span title="Version de l'application">v2.4 (2026-10-28)</span></span>
+      <span>Points levés comparés au plan DXF ou LandXML · écarts par élément · PM / EC · <span title="Version de l'application">v2.5.2 (2026-12-04)</span></span>
     </div>
     <div class="seg" role="group" aria-label="Mode de traitement">
       <button id="m2d" aria-pressed="true" title="Contrôle planimétrique (E, N)">2D</button>
@@ -220,8 +229,10 @@ td.chk,th.chk{width:28px;text-align:center;padding-inline:4px}
       <div class="plantools">
         <button class="btn small" id="bFit" title="Ajuster la vue aux points">Ajuster</button>
         <button class="btn small" id="bBox" aria-pressed="false" title="Sélection par rectangle (ou Maj + glisser)">Sélection ▭</button>
-        <button class="btn small" id="bVec" aria-pressed="false" title="Afficher les vecteurs d'écart amplifiés ×100">Vecteurs ×100</button>
+        <button class="btn small" id="bVec" aria-pressed="false" title="Vecteurs de correction amplifiés ×100 : chaque flèche part du point mesuré et indique la direction où il faut le déplacer pour rejoindre le théorique">Vecteurs ×100</button>
         <button class="btn small" id="bLbl" aria-pressed="true" title="Numéros de points">Numéros</button>
+        <button class="btn small" id="bPin" aria-pressed="false" title="Garder un axe (ou une ligne du plan) en surbrillance sur toute la vue pendant qu'on zoome : cliquez-le sur le plan">Axe guide</button>
+        <span id="pinChips" style="display:contents"></span>
       </div>
       <div class="legend" id="legend">
         <div><i style="background:var(--ok)"></i>Conforme</div>
@@ -239,12 +250,14 @@ td.chk,th.chk{width:28px;text-align:center;padding-inline:4px}
     </div>
     <section class="panel" aria-label="Analyse">
       <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="rules" aria-selected="false" title="Tolérances et critères d'analyse">Règles<span class="n" id="nRules" style="color:var(--out);font-size:13px"></span></button>
         <button class="tab" role="tab" data-tab="codes" aria-selected="true">Codes<span class="n" id="nCodes"></span></button>
         <button class="tab" role="tab" data-tab="points" aria-selected="false">Points<span class="n" id="nPts"></span></button>
         <button class="tab" role="tab" data-tab="axes" aria-selected="false">Axes<span class="n" id="nAxes"></span></button>
         <button class="tab" role="tab" data-tab="report" aria-selected="false">Rapport<span class="n" id="nRep"></span></button>
         <button class="tab" role="tab" data-tab="layers" aria-selected="false">Calques<span class="n" id="nLays"></span></button>
       </div>
+      <div class="pane" id="pane-rules" hidden></div>
       <div class="pane" id="pane-codes"></div>
       <div class="pane" id="pane-points" hidden></div>
       <div class="pane" id="pane-axes" hidden></div>
@@ -289,6 +302,8 @@ const S = {
   boxMode:false, vec:false, labels:true, example:false, csvShown:false,
   axes:[],             // {id,name,x1,y1,x2,y2} coordonnées absolues (E,N) ; sens normalisé
   axisSel:null, pickAxis:false, axisMax:1.5,
+  pickLines:null,      // uid du point dont on choisit les lignes de référence sur le plan
+  pins:[], pickPin:false, // axes / lignes guides gardés en surbrillance : {axis:id} ou {layer,x1,y1,x2,y2} (E,N absolus)
   pstate:{},           // pkey -> {exMode,method,layer,note,axes:[],rep}
   rep:{projet:'',mandat:'',client:'',lieu:'',arpenteur:'',notes:'',group:'axis',sketch:true,coords:true,refs:true,only:'all'},
   codeRole:{}, dossier:null, pendingDossier:null
@@ -691,17 +706,17 @@ function buildAll(){
       ALL.push({uid, pkey, fi, file:f.name, idx:idx++, id:p.id, E:e, N:n, Z:p.z, desc:p.desc, code:p.code, attr:p.attr,
         x: S.dxf? e-S.dxf.ox : e, y: S.dxf? n-S.dxf.oy : n,
         exMode:old.exMode??null, method:old.method??null, layer:old.layer??null, note:old.note??'',
-        axes:(old.axes||[]).slice(), rep:!!old.rep, role:old.role??null });
+        axes:(old.axes||[]).slice(), rep:!!old.rep, role:old.role??null, lines:(old.lines||[]).map(l=>({...l})) });
     });
   });
 }
 /* Mémoire de travail par plan (axes, choix par point, rapport) — navigateur de l'utilisateur seulement */
 function projKey(){ return S.dxf&&!S.example ? 'proj.'+S.dxf.name : null; }
 function loadProject(){
-  const k=projKey(); S.axes=[]; S.pstate={};
+  const k=projKey(); S.axes=[]; S.pstate={}; S.pins=[]; S.pickPin=false; S.pickLines=null;
   if(!k) return false;
   const pj=load(k,null); if(!pj) return false;
-  S.axes=pj.axes||[]; S.pstate=pj.pstate||{}; if(pj.codeRole) S.codeRole=pj.codeRole; if(pj.codeEC) S.codeEC=pj.codeEC; if(pj.dossier) S.dossier=pj.dossier;
+  S.axes=pj.axes||[]; S.pstate=pj.pstate||{}; if(pj.codeRole) S.codeRole=pj.codeRole; if(pj.codeEC) S.codeEC=pj.codeEC; if(pj.dossier) S.dossier=pj.dossier; if(Array.isArray(pj.pins)) S.pins=pj.pins;
   return S.axes.length>0;
 }
 let persistT=0;
@@ -710,10 +725,10 @@ function persist(){
   clearTimeout(persistT);
   persistT=setTimeout(()=>{
     for(const p of ALL){
-      const st={}; if(p.exMode) st.exMode=p.exMode; if(p.method) st.method=p.method; if(p.layer) st.layer=p.layer; if(p.note) st.note=p.note; if(p.axes.length) st.axes=p.axes; if(p.rep) st.rep=1; if(p.role) st.role=p.role;
+      const st={}; if(p.exMode) st.exMode=p.exMode; if(p.method) st.method=p.method; if(p.layer) st.layer=p.layer; if(p.note) st.note=p.note; if(p.axes.length) st.axes=p.axes; if(p.rep) st.rep=1; if(p.role) st.role=p.role; if(p.lines&&p.lines.length) st.lines=p.lines;
       if(Object.keys(st).length) S.pstate[p.pkey]=st; else delete S.pstate[p.pkey];
     }
-    store(k,{axes:S.axes,pstate:S.pstate,codeRole:S.codeRole,dossier:S.dossier,codeEC:S.codeEC});
+    store(k,{axes:S.axes,pstate:S.pstate,codeRole:S.codeRole,dossier:S.dossier,codeEC:S.codeEC,pins:S.pins});
   },300);
 }
 function codesPresent(){ const m=new Map(); for(const p of ALL){ m.set(p.code,(m.get(p.code)||0)+1); } return [...m.entries()].sort((a,b)=>b[1]-a[1]); }
@@ -846,7 +861,7 @@ function pickSegment(sx,sy){
     for(let k=0;k<G.length;k+=6){
       const a=toS(G[k],G[k+1]), b=toS(G[k+3],G[k+4]); const dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy; if(l2<1) continue;
       let t=((sx-a[0])*dx+(sy-a[1])*dy)/l2; t=t<0?0:t>1?1:t; const d=Math.hypot(a[0]+t*dx-sx,a[1]+t*dy-sy);
-      if(d<bd){ bd=d; best={layer:ly.name, seg:[G[k],G[k+1],G[k+3],G[k+4]]}; }
+      if(d<bd){ bd=d; best={layer:ly.name, seg:[G[k],G[k+1],G[k+3],G[k+4]], z:[G[k+2],G[k+5]]}; }
     } }
   return best;
 }
@@ -864,6 +879,39 @@ function alongPoint(p){
   }
   return best;
 }
+/* Lignes du plan choisies pour un point (sans créer d'axe) : écart perpendiculaire à chaque ligne ;
+   deux lignes sécantes (ex. deux faces d'une colonne) donnent aussi le coin théorique et l'écart radial. */
+function lineGeom(l){
+  const ox=S.dxf?S.dxf.ox:0, oy=S.dxf?S.dxf.oy:0;
+  const [x1,y1,x2,y2]=normDir(l.x1-ox,l.y1-oy,l.x2-ox,l.y2-oy), len=Math.hypot(x2-x1,y2-y1)||1, ux=(x2-x1)/len, uy=(y2-y1)/len;
+  return {x1,y1,x2,y2,len,ux,uy,nx:uy,ny:-ux};
+}
+function linesRes(p){
+  const is3D=S.mode==='3D';
+  const rows=p.lines.map((l,i)=>{
+    const g=lineGeom(l), dx=p.x-g.x1, dy=p.y-g.y1, d=dx*g.nx+dy*g.ny, t=dx*g.ux+dy*g.uy, off=Math.abs(+l.off||0), ec=Math.abs(d)-off;
+    const st = Math.abs(ec)>S.doubt ? 'doubt' : Math.abs(ec)>S.tol+1e-9 ? 'out' : 'ok';
+    return {i, layer:l.layer, g, d, t, dist:Math.abs(d), off, ec, side:d>=0?1:-1, inside:t>=-0.01&&t<=g.len+0.01, st};
+  });
+  const a=rows[0], b=rows.slice(1).find(o=>Math.abs(o.g.ux*a.g.uy-o.g.uy*a.g.ux)>0.0175);
+  const base=o=>[o.g.x1+o.side*o.off*o.g.nx, o.g.y1+o.side*o.off*o.g.ny];
+  let T;
+  if(b){ const [ax,ay]=base(a), [bx,by]=base(b), den=a.g.ux*b.g.uy-a.g.uy*b.g.ux, k=((bx-ax)*b.g.uy-(by-ay)*b.g.ux)/den; T=[ax+k*a.g.ux, ay+k*a.g.uy]; }
+  else { const k=a.d-a.side*a.off; T=[p.x-k*a.g.nx, p.y-k*a.g.ny]; }
+  const dE=p.x-T[0], dN=p.y-T[1];
+  const r={kind:'lines', layer:a.layer, tx:T[0], ty:T[1], tz:null, dE, dN, d:b?Math.hypot(dE,dN):Math.abs(a.ec), ec:null, lines:rows, corner:!!b};
+  // Z théorique : la première ligne si son calque est 3D, sinon le Z de conception du code
+  const l0=p.lines[0], ly=S.dxf&&S.dxf.layers[l0.layer];
+  r.zth=null; r.zsrc=null;
+  if(ly && ly.has3D && l0.z1!=null && l0.z2!=null){ const x1=l0.x1-S.dxf.ox, y1=l0.y1-S.dxf.oy, vx=l0.x2-l0.x1, vy=l0.y2-l0.y1, q=(vx*vx+vy*vy)||1, f=Math.max(0,Math.min(1,((p.x-x1)*vx+(p.y-y1)*vy)/q)); r.tz=l0.z1+(l0.z2-l0.z1)*f; r.zth=r.tz; r.zsrc='DXF'; }
+  else if(S.codeZ[p.code]!=null && S.codeZ[p.code]!==''){ r.zth=+S.codeZ[p.code]; r.zsrc='Conception'; }
+  r.dZ=(is3D && r.zth!=null && p.Z!=null) ? p.Z-r.zth : null;
+  const zOut=r.dZ!=null && Math.abs(r.dZ)>S.tolZ+1e-9, sts=rows.map(o=>o.st);
+  r.st = sts.includes('doubt') ? 'doubt' : (sts.includes('out')||zOut) ? 'out' : 'ok';
+  return r;
+}
+function sameSeg(l,m){ const e=0.001; return (Math.abs(l.x1-m.x1)<e&&Math.abs(l.y1-m.y1)<e&&Math.abs(l.x2-m.x2)<e&&Math.abs(l.y2-m.y2)<e)||(Math.abs(l.x1-m.x2)<e&&Math.abs(l.y1-m.y2)<e&&Math.abs(l.x2-m.x1)<e&&Math.abs(l.y2-m.y1)<e); }
+function segToLine(s){ const ox=S.dxf.ox, oy=S.dxf.oy; return {layer:s.layer, x1:+(s.seg[0]+ox).toFixed(4), y1:+(s.seg[1]+oy).toFixed(4), x2:+(s.seg[2]+ox).toFixed(4), y2:+(s.seg[3]+oy).toFixed(4), z1:s.z?s.z[0]:null, z2:s.z?s.z[1]:null, off:0}; }
 const ROLE_LBL={imp:'Implantation',station:'Station',ref:'Référence / cible',verif:'Vérification (fermeture)'};
 function autoRole(p){
   const c=p.code;
@@ -872,7 +920,7 @@ function autoRole(p){
   if(!c || /^(ST|STN|STATION)$/.test(c)) return 'station';
   return 'imp';
 }
-function roleOf(p){ return p.role || S.codeRole[p.code] || autoRole(p); }
+function roleOf(p){ return p.role || (p.lines&&p.lines.length&&S.dxf?'imp':null) || S.codeRole[p.code] || autoRole(p); }
 function analyse(){
   // 1) doublons : même code, < S.dup en plan, et |ΔZ| < 0,15 m si Z connus
   for(const p of ALL){ p.dupGroup=null; p.autoEx=null; }
@@ -908,6 +956,7 @@ function analyse(){
   for(const p of ALL){
     p.res=null; p.status='nc'; p.ex = p.exMode==='out' || (p.exMode==null && !!p.autoEx);
     p.roleEff=roleOf(p); if(p.roleEff!=='imp'){ p.status='st'; p.ex=false; continue; }
+    if(p.lines&&p.lines.length&&S.dxf){ const r=linesRes(p); p.res=r; p.status = p.ex ? 'ex' : r.st; continue; }
     const meth=methodFor(p);
     const lays=layersFor(p);
     if(!S.dxf || !lays.length || meth==='ignore'){ p.status = p.ex?'ex':'nc'; continue; }
@@ -1050,6 +1099,7 @@ function render(){
       ctx.globalAlpha=1; ctx.textAlign='start';
     }
   }
+  drawPins();
   // points
   const R=Math.max(3,Math.min(6,V.s*0.02+3));
   if(S.sel.size===1){ const p=ALL.find(q=>S.sel.has(q.uid)); if(p) for(const ar of p.axRes||[]){ const a=axisById(ar.id); if(!a) continue; const g=axGeom(a); const fx=p.x-ar.om*g.nx, fy=p.y-ar.om*g.ny; const s1=toS(p.x,p.y), s2=toS(fx,fy); ctx.strokeStyle=C.sel; ctx.lineWidth=1.5; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(s1[0],s1[1]); ctx.lineTo(s2[0],s2[1]); ctx.stroke(); ctx.setLineDash([]); } }
@@ -1060,14 +1110,22 @@ function render(){
     const isSel=sel.has(p.uid);
     if(!(S.vec||isSel)) continue;
     const r=p.res; const [tx,ty]=toS(r.tx,r.ty);
+    if(isSel && r.kind==='lines'){
+      const [wx0,wy1]=toW(0,0), [wx1,wy0]=toW(V.W,V.H), bx={x0:wx0,y0:wy0,x1:wx1,y1:wy1};
+      for(const o of r.lines){ const g=o.g, E=1e5, c=clipSeg(g.x1-g.ux*E,g.y1-g.uy*E,g.x2+g.ux*E,g.y2+g.uy*E,bx);
+        if(c){ const a=toS(c[0],c[1]), b=toS(c[2],c[3]); ctx.strokeStyle=C.sel; ctx.lineWidth=1; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); ctx.setLineDash([]); }
+        const a=toS(g.x1,g.y1), b=toS(g.x2,g.y2); ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+        const f=toS(p.x-o.d*g.nx, p.y-o.d*g.ny), q=toS(p.x,p.y); ctx.lineWidth=1.2; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(q[0],q[1]); ctx.lineTo(f[0],f[1]); ctx.stroke(); ctx.setLineDash([]); }
+    }
     if(isSel){
       ctx.strokeStyle=C.sel; ctx.lineWidth=2;
       if(r.seg){ const a=toS(r.seg[0],r.seg[1]), b=toS(r.seg[2],r.seg[3]); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
       ctx.beginPath(); ctx.moveTo(tx-6,ty); ctx.lineTo(tx+6,ty); ctx.moveTo(tx,ty-6); ctx.lineTo(tx,ty+6); ctx.stroke();
     }
-    const k=S.vec?100:1; const [ex,ey]=toS(r.tx+r.dE*k, r.ty+r.dN*k);
-    ctx.strokeStyle= isSel? C.sel : statusColor(p.status); ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(ex,ey); ctx.stroke();
-    if(S.vec){ const ang=Math.atan2(ey-ty,ex-tx); ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-6*Math.cos(ang-0.4),ey-6*Math.sin(ang-0.4)); ctx.lineTo(ex-6*Math.cos(ang+0.4),ey-6*Math.sin(ang+0.4)); ctx.closePath(); ctx.fillStyle=ctx.strokeStyle; ctx.fill(); }
+    // vecteur de correction : part du point mesuré et pointe vers le théorique (sens où déplacer le point), amplifié ×100 au besoin
+    const k=S.vec?100:1; const [sx0,sy0]=toS(p.x,p.y), [ex,ey]=toS(p.x-r.dE*k, p.y-r.dN*k);
+    ctx.strokeStyle= isSel? C.sel : statusColor(p.status); ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx0,sy0); ctx.lineTo(ex,ey); ctx.stroke();
+    if(Math.hypot(ex-sx0,ey-sy0)>8){ const ang=Math.atan2(ey-sy0,ex-sx0); ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-6*Math.cos(ang-0.4),ey-6*Math.sin(ang-0.4)); ctx.lineTo(ex-6*Math.cos(ang+0.4),ey-6*Math.sin(ang+0.4)); ctx.closePath(); ctx.fillStyle=ctx.strokeStyle; ctx.fill(); }
   }
   const order={nc:0,ex:1,ok:2,out:3,doubt:4,st:5};
   const list=[...ALL].sort((a,b)=>order[a.status]-order[b.status]);
@@ -1123,6 +1181,19 @@ function endPtr(e){
     box=null; refreshSel(); return;
   }
   if(drag && !drag.moved){
+    if(S.pickLines){
+      const p=ALL.find(q=>q.uid===S.pickLines), s=pickSegment(e.offsetX,e.offsetY);
+      if(!p){ S.pickLines=null; setPickCursor(); }
+      else if(!s) toast('Aucune ligne sous le curseur');
+      else { const l=segToLine(s); if(p.lines.some(m=>sameSeg(m,l))) toast('Ligne déjà choisie');
+        else { p.lines.push(l); if(p.lines.length>=2){ S.pickLines=null; setPickCursor(); } toast('Ligne '+s.layer+' ajoutée'+(S.pickLines?' : cliquez la deuxième ligne, ou Échap':'')); recompute(); } }
+      drag=null; return;
+    }
+    if(S.pickPin){
+      const ax=pickAxisAt(e.offsetX,e.offsetY), s=ax?null:pickSegment(e.offsetX,e.offsetY);
+      if(ax) togglePin({axis:ax.id}); else if(s) togglePin(segToLine(s)); else { toast('Aucun axe ni ligne sous le curseur'); drag=null; return; }
+      S.pickPin=false; setPickCursor(); persist(); renderPins(); draw(); drag=null; return;
+    }
     if(S.pickAxis){
       const s=pickSegment(e.offsetX,e.offsetY);
       if(s){ const a=makeAxis('?',[s.layer],s.seg); a.manual=true; if(S.axes.some(b=>sameLine(a,b))){ toast('Cette ligne est déjà un axe'); } else { S.axes.push(a); S.axisSel=a.id; S.pickAxis=false; persist(); renderAxes(true); draw(); toast('Axe ajouté : donnez-lui son nom'); } }
@@ -1144,6 +1215,46 @@ function pick(sx,sy,add){
   if(!add) S.sel.clear();
   if(best){ if(add && S.sel.has(best.uid)) S.sel.delete(best.uid); else S.sel.add(best.uid); }
   refreshSel();
+}
+
+/* ---------- Axe guide : axe ou ligne gardé en surbrillance sur toute la vue ---------- */
+function setPickCursor(){ cv.style.cursor = (S.pickLines||S.pickPin||S.pickAxis) ? 'crosshair' : ''; }
+function pickAxisAt(sx,sy){
+  let ba=null, bd=10;
+  for(const a of S.axes){ const g=axGeom(a), p1=toS(g.x1,g.y1), p2=toS(g.x2,g.y2), dx=p2[0]-p1[0], dy=p2[1]-p1[1], l2=dx*dx+dy*dy||1; let t=((sx-p1[0])*dx+(sy-p1[1])*dy)/l2; t=t<0?0:t>1?1:t; const d=Math.hypot(p1[0]+t*dx-sx,p1[1]+t*dy-sy); if(d<bd){ bd=d; ba=a; } }
+  return ba;
+}
+function pinGeom(pn){
+  if(pn.axis!=null){ const a=axisById(pn.axis); if(!a) return null; return {...axGeom(a), name:a.name}; }
+  const g=lineGeom(pn); return {...g, name:String(pn.layer||'ligne')};
+}
+function pinIndex(pn){ return S.pins.findIndex(q=> pn.axis!=null ? q.axis===pn.axis : q.axis==null && sameSeg(q,pn)); }
+function togglePin(pn){ const i=pinIndex(pn); if(i>=0){ S.pins.splice(i,1); toast('Guide retiré'); } else { S.pins.push(pn); const g=pinGeom(pn); toast('Guide gardé : '+(pn.axis!=null?'axe ':'')+(g?g.name:'')); } }
+function renderPins(){
+  const b=$('#bPin'); if(b){ b.setAttribute('aria-pressed',S.pickPin); b.textContent=S.pickPin?'Cliquez un axe ou une ligne…':'Axe guide'; }
+  S.pins=S.pins.filter(pn=>pinGeom(pn));
+  const el=$('#pinChips'); if(el) el.innerHTML=S.pins.map((pn,i)=>{ const g=pinGeom(pn); return `<button class="pinchip" data-unpin="${i}" title="Retirer ce guide">${pn.axis!=null?'Axe ':''}${esc(g.name.length>18?g.name.slice(0,17)+'…':g.name)} ×</button>`; }).join('');
+}
+$('#bPin').onclick=()=>{ if(!S.dxf){ toast('Chargez d\'abord un plan'); return; } S.pickPin=!S.pickPin; S.pickLines=null; S.pickAxis=false; setPickCursor(); renderPins(); renderDetail(); if(S.pickPin) toast('Cliquez l\'axe ou la ligne à garder en surbrillance'); };
+$('#pinChips').addEventListener('click',e=>{ const b=e.target.closest('[data-unpin]'); if(!b) return; S.pins.splice(+b.dataset.unpin,1); persist(); renderPins(); renderAxes(); draw(); });
+function drawPins(){
+  if(!S.pins.length) return;
+  const [wx0,wy1]=toW(0,0), [wx1,wy0]=toW(V.W,V.H), bx={x0:wx0,y0:wy0,x1:wx1,y1:wy1}, ff=getComputedStyle(document.body).fontFamily;
+  for(const pn of S.pins){
+    const g=pinGeom(pn); if(!g) continue; const E=1e6;
+    const c=clipSeg(g.x1-g.ux*E,g.y1-g.uy*E,g.x2+g.ux*E,g.y2+g.uy*E,bx); if(!c) continue;
+    const a=toS(c[0],c[1]), b=toS(c[2],c[3]);
+    ctx.lineCap='round';
+    ctx.strokeStyle=C['plan-bg']; ctx.globalAlpha=0.85; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+    ctx.globalAlpha=1; ctx.strokeStyle=C.accent; ctx.lineWidth=2.6; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+    const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L, lbl=g.name.length>8?g.name.slice(0,7)+'…':g.name;
+    ctx.font=`600 11px ${ff}`; const w=Math.max(22,ctx.measureText(lbl).width+12);
+    for(const [q,sg] of [[a,1],[b,-1]]){ let k=w/2+10, x=q[0]+sg*ux*k, y=q[1]+sg*uy*k;
+      while(y<48 && k<L/2){ k+=8; x=q[0]+sg*ux*k; y=q[1]+sg*uy*k; } // pas sous la barre d'outils
+      ctx.fillStyle=C.accent; ctx.beginPath(); ctx.roundRect?ctx.roundRect(x-w/2,y-10,w,20,10):ctx.rect(x-w/2,y-10,w,20); ctx.fill();
+      ctx.fillStyle=C.surface; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(lbl,x,y+0.5); }
+    ctx.textAlign='start'; ctx.lineCap='butt';
+  }
 }
 
 /* ============================================================
@@ -1189,12 +1300,10 @@ $('#files').addEventListener('click',e=>{
   if(t.dataset.rmlx!=null){ S.lx.splice(+t.dataset.rmlx,1); lxInject(); buildAll(); autoMap(); recompute(); fit(); }
 });
 
-function renderCodes(){
-  const codes=codesPresent();
-  $('#nCodes').textContent=codes.length||'';
-  const lnames=S.dxf? Object.keys(S.dxf.layers).filter(n=>{const l=S.dxf.layers[n];return l.segs.length||l.verts.length}).sort():[];
+function renderRules(){
   const is3D=S.mode==='3D';
-  let h=`<div class="sect"><h4>Règles d'analyse</h4>
+  $('#nRules').textContent=ruleWarnings().length?'⚠':'';
+  let h=`<div class="sect"><h4>Règles d'analyse</h4><p class="help" style="margin-bottom:8px">Ces critères s'appliquent à tous les points du plan. Ils sont enregistrés dans le dossier .json.</p>
    <div class="rules">
     <label>Tolérance en plan<span class="unit"><input type="number" id="rTol" step="1" min="0" value="${(S.tol*1000).toFixed(0)}"><span>mm</span></span></label>
     <label ${is3D?'':'hidden'}>Tolérance en Z<span class="unit"><input type="number" id="rTolZ" step="1" min="0" value="${(S.tolZ*1000).toFixed(0)}"><span>mm</span></span></label>
@@ -1204,6 +1313,16 @@ function renderCodes(){
    </div>
    ${ruleWarningsHTML()}
    <p class="help" style="margin-top:8px">Méthode <b>Auto</b> : si un sommet du plan est dans le rayon d'accroche, l'écart est mesuré au sommet (coin) ; sinon, ou si le point est sur une ligne (à moins de ¼ du rayon d'accroche) et nettement plus loin du sommet, c'est l'écart perpendiculaire à la ligne (EC, + à droite). La tolérance ne change jamais la référence : elle sert seulement au verdict. Forcez <b>Sommet</b> pour un code de coins.${is3D?' En 3D, le Z théorique vient du DXF si le calque a des élévations, sinon du Z de conception saisi pour le code.':''}</p></div>`;
+  $('#pane-rules').innerHTML=h;
+}
+function renderCodes(){
+  const codes=codesPresent();
+  $('#nCodes').textContent=codes.length||'';
+  const lnames=S.dxf? Object.keys(S.dxf.layers).filter(n=>{const l=S.dxf.layers[n];return l.segs.length||l.verts.length}).sort():[];
+  const is3D=S.mode==='3D';
+  renderRules();
+  const f=v=>(v*1000).toFixed(0);
+  let h=`<div class="sect rulesum"><p class="help" style="margin:0">Règles : tolérance <b>${f(S.tol)} mm</b>${is3D?` · Z <b>${f(S.tolZ)} mm</b>`:''} · accroche ${f(S.snap)} mm · douteux ${f(S.doubt)} mm · doublons ${f(S.dup)} mm${ruleWarnings().length?' · <b style="color:var(--out)">⚠ à vérifier</b>':''} <button class="btn small" data-gorules>Modifier les règles</button></p></div>`;
   h+=`<div class="sect"><h4>Codes du levé → calques du plan</h4><p class="help" style="margin-bottom:8px">Associé automatiquement par le nom de calque abrégé à 8 caractères (format Trimble). Ajoutez, retirez ou ignorez au besoin.${S.lx.length?' <b>Route LandXML</b> : associez un code à <span class="mono">XML·ALIGNEMENT</span> pour obtenir PM et EC (saisissez l\'EC prévu, ex. −1,500 pour la bordure gauche), et/ou à <span class="mono">XML·SURFACE</span> pour le ΔZ à la position mesurée (mode 3D).':''}</p><div style="display:flex;flex-direction:column;gap:8px">`;
   for(const [code,n] of codes){
     const lays=S.codeLayers[code]||[]; const meth=S.codeMethod[code]||'auto';
@@ -1226,7 +1345,7 @@ function renderCodes(){
   h+=`</div></div>`;
   $('#pane-codes').innerHTML=h;
 }
-$('#pane-codes').addEventListener('change',e=>{
+function codesChange(e){
   const t=e.target; const v=parseFloat(t.value);
   const rule={rTol:'tol',rTolZ:'tolZ',rSnap:'snap',rDoubt:'doubt',rDup:'dup'}[t.id];
   if(rule){ if(isFinite(v)&&v>=0){
@@ -1238,19 +1357,22 @@ $('#pane-codes').addEventListener('change',e=>{
       S.refChg = uids.length ? {uids, label:`${RULE_LBL[rule]} ${(old*1000).toFixed(0)} → ${v.toFixed(0)} mm`} : null;
       if(!uids.length && S.filter==='chg') S.filter='all';
       renderAll(); persist();
-      const w=ruleWarnings(); if(w.length) toast('Réglage à vérifier : voir l\'avertissement sous les règles');
+      const w=ruleWarnings(); if(w.length) toast('Réglage à vérifier : voir l\'avertissement dans l\'onglet Règles');
     } return; }
   if(t.dataset.cm!=null){ S.codeMethod[t.dataset.cm]=t.value; saveMaps(); recompute(); }
   if(t.dataset.cr!=null){ if(t.value) S.codeRole[t.dataset.cr]=t.value; else delete S.codeRole[t.dataset.cr]; recompute(); }
   if(t.dataset.addl!=null && t.value){ (S.codeLayers[t.dataset.addl]=S.codeLayers[t.dataset.addl]||[]).push(t.value); saveMaps(); recompute(); }
   if(t.dataset.cz!=null){ S.codeZ[t.dataset.cz]= t.value===''? null : parseFloat(t.value); recompute(); }
   if(t.dataset.cec!=null){ const v=parseFloat(t.value); if(t.value===''||!isFinite(v)) delete S.codeEC[t.dataset.cec]; else S.codeEC[t.dataset.cec]=v; recompute(); }
-});
-$('#pane-codes').addEventListener('click',e=>{
+}
+$('#pane-codes').addEventListener('change',codesChange); $('#pane-rules').addEventListener('change',codesChange);
+function codesClick(e){
+  if(e.target.closest('button[data-gorules]')){ document.querySelector('.tab[data-tab="rules"]').click(); return; }
   const ch=e.target.closest('button[data-chg]');
   if(ch){ if(ch.dataset.chg==='see'){ S.filter='chg'; S.sel=new Set(S.refChg?S.refChg.uids:[]); document.querySelector('.tab[data-tab="points"]').click(); refreshSel(); }
           else { S.refChg=null; if(S.filter==='chg') S.filter='all'; renderCodes(); renderPoints(); } return; }
-  const b=e.target.closest('button[data-rml]'); if(!b) return; const c=b.dataset.rml; S.codeLayers[c]=(S.codeLayers[c]||[]).filter(l=>l!==b.dataset.l); saveMaps(); recompute(); });
+  const b=e.target.closest('button[data-rml]'); if(!b) return; const c=b.dataset.rml; S.codeLayers[c]=(S.codeLayers[c]||[]).filter(l=>l!==b.dataset.l); saveMaps(); recompute(); }
+$('#pane-codes').addEventListener('click',codesClick); $('#pane-rules').addEventListener('click',codesClick);
 const RULE_LBL={tol:'Tolérance en plan',tolZ:'Tolérance en Z',snap:'Rayon d\'accroche sommet',doubt:'Douteux au-delà de',dup:'Doublons à moins de'};
 function ruleWarnings(){
   const w=[], f=v=>(v*1000).toFixed(0)+' mm';
@@ -1423,7 +1545,9 @@ function repPoints(){
 }
 function refRows(p){
   // une ligne par référence : chaque axe lié, sinon la ligne / le sommet du plan
-  if(p.axRes.length) return p.axRes.map(a=>({type:'axe', ref:'Axe '+a.name, axis:a.id, pm:a.pm, th:a.ot, me:a.om, d:a.d, st:a.st}));
+  const lr = p.res&&p.res.kind==='lines' ? p.res.lines.map(o=>({type:'ligne', ref:'Ligne '+o.layer, th:o.off, me:o.dist, d:o.ec, st:p.ex?'ex':o.st, layer:o.layer})) : [];
+  if(p.axRes.length) return [...p.axRes.map(a=>({type:'axe', ref:'Axe '+a.name, axis:a.id, pm:a.pm, th:a.ot, me:a.om, d:a.d, st:a.st})), ...lr];
+  if(lr.length) return lr;
   const r=p.res;
   if(!r) return [{type:'none', ref:'Aucune référence', st:p.status}];
   if(r.kind==='route') return [{type:'route', ref:'Alignement '+lxShort(r.layer), pm:r.pm, th:r.ecTh, me:r.ecMes, d:r.ec, st:p.status, layer:r.layer}];
@@ -1475,7 +1599,7 @@ function sketchSVG(pts){
   const W=820; let s=W/w; let H=hgt*s; if(H>560){ s=560/hgt; H=560; } const Wd=w*s;
   const X=x=>((x-x0)*s).toFixed(1), Y=y=>((y1-y)*s).toFixed(1);
   const b={x0,y0,x1,y1};
-  const lays=new Set(); for(const p of pts){ if(p.res) lays.add(p.res.layer); for(const l of layersFor(p)) lays.add(l); }
+  const lays=new Set(); for(const p of pts){ if(p.res) lays.add(p.res.layer); for(const l of layersFor(p)) lays.add(l); for(const l of p.lines||[]) lays.add(l.layer); }
   let g=''; let n=0;
   for(const ln of lays){ const G=S.dxf.layers[ln]?.segs; if(!G) continue; let d='';
     for(let k=0;k<G.length&&n<6000;k+=6){ const c=clipSeg(G[k],G[k+1],G[k+3],G[k+4],b); if(!c) continue; d+=`M${X(c[0])} ${Y(c[1])}L${X(c[2])} ${Y(c[3])}`; n++; }
@@ -1485,6 +1609,7 @@ function sketchSVG(pts){
     g+=`<path d="M${X(c[0])} ${Y(c[1])}L${X(c[2])} ${Y(c[3])}" stroke="#0d6b74" stroke-width="${on?1.3:0.7}" stroke-dasharray="9 3 2 3" opacity="${on?1:0.55}" fill="none"/>`;
     const lx=+X(c[0])+(+X(c[2])-+X(c[0]))*0.04, ly=+Y(c[1])+(+Y(c[3])-+Y(c[1]))*0.04;
     g+=`<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="10" fill="#fff" stroke="#0d6b74" stroke-width="1.2"/><text x="${lx.toFixed(1)}" y="${(ly+3.6).toFixed(1)}" font-size="${a.name.length>3?8:10}" text-anchor="middle" font-weight="700" fill="#0d6b74">${esc(a.name)}</text>`; }
+  for(const p of pts) if(p.res&&p.res.kind==='lines') for(const o of p.res.lines){ const c=clipSeg(o.g.x1,o.g.y1,o.g.x2,o.g.y2,b); if(c) g+=`<path d="M${X(c[0])} ${Y(c[1])}L${X(c[2])} ${Y(c[3])}" stroke="#333" stroke-width="1.4" fill="none"/>`; }
   const col={ok:'#1f7a43',out:'#c0392b',doubt:'#6d3fb3',ex:'#999',nc:'#999'};
   for(const p of pts){ const rows=refRows(p); const st=rows.some(r=>r.st==='doubt')?'doubt':rows.some(r=>r.st==='out')?'out':rows[0].st;
     g+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.6" fill="${col[st]||'#999'}" stroke="#fff" stroke-width="1"/><text x="${(+X(p.x)+5).toFixed(1)}" y="${(+Y(p.y)-4).toFixed(1)}" font-size="9" fill="#333" font-family="Consolas,monospace">${esc(p.id)}</text>`; }
@@ -1523,7 +1648,17 @@ function reportBody(){
       h+=`</tbody></table>`;
     }
     const rte=noAx.filter(p=>p.res&&p.res.kind==='route'), srf=noAx.filter(p=>p.res&&p.res.kind==='surf');
-    noAx=noAx.filter(p=>!rte.includes(p)&&!srf.includes(p));
+    noAx=noAx.filter(p=>!rte.includes(p)&&!srf.includes(p)&&!(p.res&&p.res.kind==='lines'));
+    const lin=pts.filter(p=>p.res&&p.res.kind==='lines');
+    if(lin.length){
+      h+=`<h2>Écarts aux lignes du plan</h2><table><thead><tr><th>Point</th><th>Code</th><th>Ligne (calque)</th><th class="n">Distance théo (m)</th><th class="n">Distance mesurée (m)</th><th class="n">Écart (mm)</th>${zc}<th>Statut</th><th>Remarque</th></tr></thead><tbody>`;
+      for(const p of lin){ const r=p.res, n=r.lines.length;
+        r.lines.forEach((o,i)=>{ const st=p.ex?'ex':o.st;
+          const rem=i===0 ? [r.corner?`coin : ΔE ${smr(r.dE)} · ΔN ${smr(r.dN)} · radial ${(r.d*1000).toFixed(1)} mm`:'', p.note].filter(Boolean).join(' · ') : '';
+          h+=`<tr class="${st==='out'||st==='doubt'?'bad':''}">${i===0?`<td class="pt" rowspan="${n}">${esc(p.id)}</td><td rowspan="${n}">${esc(p.code)}</td>`:''}<td>${esc(o.layer)}${o.inside?'':' <span class="note">(prolongée)</span>'}</td><td class="n">${f3r(o.off)}</td><td class="n">${f3r(o.dist)}</td><td class="n"><b>${smr(o.ec)}</b></td>${i===0&&is3D?`<td class="n" rowspan="${n}">${r.dZ!=null?smr(r.dZ):'—'}</td>`:''}<td>${stTxt(st)}</td>${i===0?`<td rowspan="${n}">${esc(rem)}</td>`:''}</tr>`; });
+      }
+      h+=`</tbody></table><p class="note">Distance mesurée : perpendiculaire du point à la ligne du plan (prolongée au besoin). Écart = distance mesurée − distance théorique.</p>`;
+    }
     if(rte.length){
       h+=`<h2>Écarts par alignement</h2>`;
       for(const ln of [...new Set(rte.map(p=>p.res.layer))]){
@@ -1546,7 +1681,7 @@ function reportBody(){
   } else {
     h+=`<h2>Écarts par point</h2><table><thead><tr><th>Point</th><th>Code</th><th>Référence</th><th class="n">PM (m)</th><th class="n">Théorique</th><th class="n">Mesuré</th><th class="n">Écart (mm)</th>${zc}<th>Statut</th></tr></thead><tbody>`;
     for(const p of pts){ const rr=refRows(p);
-      rr.forEach((r,i)=>{ const th = r.type==='axe'||r.type==='route'? 'EC '+f3r(r.th) : r.type==='ligne' ? 'EC 0.000' : r.type==='surf' ? 'Z '+f3r(r.th) : '—';
+      rr.forEach((r,i)=>{ const th = r.type==='axe'||r.type==='route'? 'EC '+f3r(r.th) : r.type==='ligne' ? 'EC '+f3r(r.th||0) : r.type==='surf' ? 'Z '+f3r(r.th) : '—';
         const me = r.type==='axe'||r.type==='ligne'||r.type==='route' ? 'EC '+f3r(r.me) : r.type==='surf' ? 'Z '+f3r(r.me) : r.type==='sommet' ? `ΔE ${smr(r.dE)} · ΔN ${smr(r.dN)}` : '—';
         const dv = r.type==='sommet' ? (r.d*1000).toFixed(1) : smr(r.d);
         h+=`<tr class="${r.st==='out'||r.st==='doubt'?'bad':''}">${i===0?`<td class="pt" rowspan="${rr.length}">${esc(p.id)}</td><td rowspan="${rr.length}">${esc(p.code)}</td>`:''}<td>${esc(r.ref)}</td><td class="n">${r.pm!=null?(r.type==='route'||r.type==='surf'?fmtPM(r.pm):f3r(r.pm)):'—'}</td><td class="n">${th}</td><td class="n">${me}</td><td class="n"><b>${dv}</b></td>${i===0&&is3D?`<td class="n" rowspan="${rr.length}">${p.res&&p.res.dZ!=null?smr(p.res.dZ):'—'}</td>`:''}<td>${stTxt(r.st)}</td></tr>`; });
@@ -1589,7 +1724,7 @@ function reportCSV(){
   const is3D=S.mode==='3D'; const n=n3c; const L=[];
   L.push('Rapport d\'implantation'); L.push('Projet;'+csvCell(S.rep.projet)); L.push('Dossier;'+csvCell(S.rep.mandat)); L.push('Date;'+new Date().toLocaleDateString('fr-CA')); L.push('Plan;'+csvCell(planNames())); L.push('Tolérance plan (m);'+n(S.tol)); L.push('');
   L.push(['Point','Code','Référence','PM (m)','EC théo (m)','EC mesuré (m)','ΔE (m)','ΔN (m)','Écart (m)',...(is3D?['ΔZ (m)']:[]),'Statut','Est','Nord','Z','Remarque'].join(';'));
-  for(const p of repPoints()) for(const r of refRows(p)) L.push([p.id,p.code,r.ref, r.type==='route'||r.type==='surf'?(r.pm!=null?fmtPM(r.pm):''):n(r.pm), r.type==='ligne'?n(0):r.type==='surf'?'':n(r.th), r.type==='surf'?'':n(r.me), n(r.dE), n(r.dN), r.type==='surf'?'':n(r.d), ...(is3D?[n(p.res&&p.res.dZ)]:[]), ({ok:'Conforme',out:'Hors tolérance',doubt:'Douteux',ex:'Exclu',nc:''})[r.st]||'', n(p.E), n(p.N), n(p.Z), p.note].map(csvCell).join(';'));
+  for(const p of repPoints()) for(const r of refRows(p)) L.push([p.id,p.code,r.ref, r.type==='route'||r.type==='surf'?(r.pm!=null?fmtPM(r.pm):''):n(r.pm), r.type==='ligne'?n(r.th||0):r.type==='surf'?'':n(r.th), r.type==='surf'?'':n(r.me), n(r.dE), n(r.dN), r.type==='surf'?'':n(r.d), ...(is3D?[n(p.res&&p.res.dZ)]:[]), ({ok:'Conforme',out:'Hors tolérance',doubt:'Douteux',ex:'Exclu',nc:''})[r.st]||'', n(p.E), n(p.N), n(p.Z), p.note].map(csvCell).join(';'));
   return '﻿'+L.join('\r\n');
 }
 function fileStem(){ return (S.dxf?S.dxf.name.replace(/\.(dxf|xml)$/i,''):'implantation')+'_'+new Date().toISOString().slice(0,10); }
@@ -1629,7 +1764,7 @@ $('#pane-report').addEventListener('click',async e=>{
    ============================================================ */
 function collectPstate(){
   const ps={...S.pstate};
-  for(const p of ALL){ const st={}; if(p.exMode) st.exMode=p.exMode; if(p.method) st.method=p.method; if(p.layer) st.layer=p.layer; if(p.note) st.note=p.note; if(p.axes.length) st.axes=p.axes; if(p.rep) st.rep=1; if(p.role) st.role=p.role;
+  for(const p of ALL){ const st={}; if(p.exMode) st.exMode=p.exMode; if(p.method) st.method=p.method; if(p.layer) st.layer=p.layer; if(p.note) st.note=p.note; if(p.axes.length) st.axes=p.axes; if(p.rep) st.rep=1; if(p.role) st.role=p.role; if(p.lines&&p.lines.length) st.lines=p.lines;
     if(Object.keys(st).length) ps[p.pkey]=st; else delete ps[p.pkey]; }
   return ps;
 }
@@ -1709,6 +1844,7 @@ function renderAxes(focusNew){
     h+=`<div class="axrow ${S.axisSel===a.id?'on':''}" data-ax="${a.id}">
       <input type="text" value="${esc(a.name)}" data-axname="${a.id}" aria-label="Nom de l'axe">
       <span class="meta" title="Gisement dans le sens de l'axe · longueur · points liés">${gisement(a)} · ${g.len.toFixed(1)} m · ${cnt[a.id]||0} pts</span>
+      <button data-axpin="${a.id}" aria-pressed="${pinIndex({axis:a.id})>=0}" title="Axe guide : garder cet axe en surbrillance sur toute la vue">📌</button>
       <button data-axrev="${a.id}" title="Inverser le sens (change le signe de l'EC et l'origine du PM)">⇄</button>
       <button data-axdel="${a.id}" title="Supprimer l'axe">×</button></div>`;
   }
@@ -1717,6 +1853,7 @@ function renderAxes(focusNew){
     <div class="actions"><button class="btn small" id="axExport" ${S.axes.length?'':'disabled'}>Exporter les axes (.json)</button><label class="btn small"><input type="file" id="axImport" accept=".json" class="sr">Importer des axes…</label></div>`;
   el.innerHTML=h;
   if(focusNew){ const i=el.querySelector(`[data-axname="${S.axisSel}"]`); if(i){ i.focus(); i.select(); } }
+  renderPins();
 }
 $('#pane-axes').addEventListener('click',async e=>{
   const t=e.target.closest('button,.axrow'); if(!t) return;
@@ -1734,6 +1871,7 @@ $('#pane-axes').addEventListener('click',async e=>{
     const r=await saveAny('axes_'+S.dxf.name.replace(/\.(dxf|xml)$/i,'')+'.json',data); if(r==='ok') toast('Axes exportés'); else if(r==='fail') copyText(data,'Axes copiés dans le presse-papiers');
     return;
   }
+  if(t.dataset.axpin){ togglePin({axis:t.dataset.axpin}); persist(); renderAxes(); draw(); return; }
   if(t.dataset.axrev){ const a=axisById(t.dataset.axrev); [a.x1,a.y1,a.x2,a.y2]=[a.x2,a.y2,a.x1,a.y1]; recompute(); return; }
   if(t.dataset.axdel){ S.axes=S.axes.filter(a=>a.id!==t.dataset.axdel); if(S.axisSel===t.dataset.axdel) S.axisSel=null; recompute(); return; }
   if(t.classList.contains('axrow') && !e.target.matches('input')){ const a=axisById(t.dataset.ax); S.axisSel = S.axisSel===a.id? null : a.id; if(S.axisSel){ const g=axGeom(a); V.cx=(g.x1+g.x2)/2; V.cy=(g.y1+g.y2)/2; V.s=Math.min(V.s, (Math.min(V.W,V.H)-60)/g.len*1.6); } renderAxes(); draw(); }
@@ -1786,6 +1924,7 @@ $('#pane-layers').addEventListener('click',e=>{ const b=e.target.closest('[data-
 
 function renderDetail(){
   const el=$('#detail'); const sel=ALL.filter(p=>S.sel.has(p.uid));
+  if(S.pickLines && !S.sel.has(S.pickLines)){ S.pickLines=null; setPickCursor(); }
   if(!sel.length){ el.hidden=true; return; }
   el.hidden=false;
   const lnames=S.dxf?Object.keys(S.dxf.layers).filter(n=>{const l=S.dxf.layers[n];return l.segs.length||l.verts.length}).sort():[];
@@ -1803,19 +1942,27 @@ function renderDetail(){
   const is3D=S.mode==='3D';
   let h=`<h3><span class="mono">${esc(p.id)}</span> ${pill(p.status)} ${p.dupGroup?'<span class="pill dup">doublon</span>':''}<button class="btn small" data-close style="margin-left:auto" aria-label="Fermer">×</button></h3>
     <div style="font-size:12.5px;color:var(--ink-2)">${esc(p.desc)||'<i>sans description</i>'} · ${esc(p.file)}</div>
-    <dl class="kv"><dt>E</dt><dd>${f3(p.E)}</dd><dt>N</dt><dd>${f3(p.N)}</dd><dt>Z</dt><dd>${f3(p.Z)}</dd><dt>${r?'Calque':''}</dt><dd style="font-size:11px;overflow:hidden;text-overflow:ellipsis">${r?esc(r.layer):''}</dd>`;
+    <dl class="kv"><dt>E</dt><dd>${f3(p.E)}</dd><dt>N</dt><dd>${f3(p.N)}</dd><dt>Z</dt><dd>${f3(p.Z)}</dd><dt>${r?'Calque':''}</dt><dd style="font-size:11px;overflow:hidden;text-overflow:ellipsis">${r?(r.kind==='lines'?esc([...new Set(r.lines.map(o=>o.layer))].join(', ')):esc(r.layer)):''}</dd>`;
   if(r && r.kind==='route'){ h+=`<dt>PM</dt><dd><b>${fmtPM(r.pm)}</b></dd><dt>EC mes.</dt><dd>${f3(r.ecMes)} m</dd><dt>EC théo</dt><dd>${f3(r.ecTh)} m</dd><dt>Écart</dt><dd><b>${smm(r.ec)} mm</b>${r.hors?' · hors de l\'alignement':''}</dd><dt>ΔE</dt><dd>${smm(r.dE)} mm</dd><dt>ΔN</dt><dd>${smm(r.dN)} mm</dd>`; }
   else if(r && r.kind==='surf'){ h+=`<dt>Contrôle</dt><dd>Altimétrique</dd>${r.pm!=null?`<dt>PM</dt><dd>${fmtPM(r.pm)}</dd><dt>EC</dt><dd>${f3(r.ecMes)} m</dd>`:''}${is3D?'':`<dt>Z</dt><dd>passez en 3D</dd>`}`; }
   if(r && r.kind==='surf'){ if(is3D) h+=`<dt>Z théo</dt><dd>${r.zth!=null?f3(r.zth):'hors surface'}</dd><dt>ΔZ</dt><dd>${r.dZ!=null?'<b>'+smm(r.dZ)+' mm</b>':'—'}</dd>`; }
-  else if(r){ if(r.kind!=='route') h+=`<dt>ΔE</dt><dd>${smm(r.dE)} mm</dd><dt>ΔN</dt><dd>${smm(r.dN)} mm</dd><dt>Écart</dt><dd><b>${mm(r.d)} mm</b></dd><dt>${r.kind==='line'?'EC':'Méth.'}</dt><dd>${r.kind==='line'?smm(r.ec)+' mm':'Sommet'}</dd>`;
+  else if(r){ if(r.kind!=='route') h+=`<dt>ΔE</dt><dd>${smm(r.dE)} mm</dd><dt>ΔN</dt><dd>${smm(r.dN)} mm</dd><dt>Écart</dt><dd><b>${mm(r.d)} mm</b></dd><dt>${r.kind==='line'?'EC':'Méth.'}</dt><dd>${r.kind==='line'?smm(r.ec)+' mm':r.kind==='lines'?(r.corner?'Coin de 2 lignes':'Ligne choisie'):'Sommet'}</dd>`;
     if(is3D) h+=`<dt>Z théo</dt><dd>${r.zth!=null?f3(r.zth):'—'}${r.zsrc&&r.zsrc!=='DXF'&&r.zsrc!=='Conception'?' <small>'+esc(r.zsrc)+'</small>':''}</dd><dt>ΔZ</dt><dd>${r.dZ!=null?smm(r.dZ)+' mm':(r.zout?'hors surface':r.zth==null?'pas de Z théo':'—')}</dd>`; }
   h+=`</dl>`;
   h+=`<label class="mini"><input type="checkbox" id="dRep" ${p.rep?'checked':''}> Inclure ce point au rapport d'implantation</label>`;
+  if(S.dxf){
+    const picking=S.pickLines===p.uid, L=(r&&r.kind==='lines')?r.lines:[];
+    h+=`<div class="lnbox"><div class="hd">Lignes du plan <span>(sans axe : cliquez les lignes qui entourent le point, ex. les faces d'une colonne)</span></div>`;
+    for(const o of L) h+=`<div class="lnrow"><span class="ly" title="${esc(o.layer)}">${esc(o.layer)}${o.inside?'':' <small>(prolongée)</small>'}</span><button class="x" data-lndel="${o.i}" title="Retirer cette ligne">×</button>
+      <span class="vals"><span>mes. ${f3(o.dist)} m</span><label>théo <input type="number" step="0.001" min="0" data-lnoff="${o.i}" value="${o.off?o.off.toFixed(3):'0'}" title="Distance prévue entre le point et la ligne (0 = sur la ligne)"> m</label><b class="${o.st}">Δ ${smm(o.ec)} mm</b></span></div>`;
+    if(L.length) h+=`<div style="font-size:12px;color:var(--ink-2)">Les lignes choisies remplacent la référence selon le code.${r.corner?` Coin théorique : ΔE ${smm(r.dE)} · ΔN ${smm(r.dN)} · radial ${mm(r.d)} mm.`:''}</div>`;
+    h+=`<div class="actions"><button class="btn small" data-lnpick aria-pressed="${picking}">${picking?`Cliquez une ligne sur le plan… (${L.length})`:L.length?'Ajouter une ligne':'Choisir les lignes sur le plan'}</button>${L.length?'<button class="btn small" data-lnclr>Retirer les lignes</button>':''}</div></div>`;
+  }
   if(S.axes.length){
     const near=nearAxes(p,null).slice(0,6); const ids=new Set(near.map(o=>o.a.id)); for(const id of p.axes) if(!ids.has(id)) near.unshift({a:axisById(id),d:Math.abs(axDist(p,axisById(id)).ec)});
     h+=`<div><div style="font-size:12px;color:var(--ink-2);margin-bottom:4px">Axes de référence <span style="color:var(--ink-3)">(touchez pour lier ; distance au point)</span></div><div class="axchips">${near.map(o=>`<button class="axchip" data-tax="${o.a.id}" aria-pressed="${p.axes.includes(o.a.id)}">${esc(o.a.name)}<small>${o.d.toFixed(2)} m</small></button>`).join('')||'<span class="help">Aucun axe à proximité</span>'}</div></div>`;
     if(p.axRes.length) h+=`<div class="axres">${p.axRes.map(a=>`<span>Axe ${esc(a.name)}</span><span>PM ${f3r(a.pm)} · EC théo ${f3r(a.ot)} · mes. ${f3r(a.om)} · <b>Δ ${a.d!=null?smm(a.d)+' mm':'—'}</b></span>`).join('')}</div>`;
-    else h+=`<div style="font-size:12px;color:var(--ink-3)">Sans axe : la référence est ${r?({line:'la ligne',vertex:'le sommet',route:'l\'alignement',surf:'la surface'})[r.kind]+' du calque '+esc(r.layer):'absente'}.</div>`;
+    else h+=`<div style="font-size:12px;color:var(--ink-3)">Sans axe : la référence est ${r?(r.kind==='lines'?'les lignes choisies ci-dessus':({line:'la ligne',vertex:'le sommet',route:'l\'alignement',surf:'la surface'})[r.kind]+' du calque '+esc(r.layer)):'absente'}.</div>`;
   }
   if(p.ex) h+=`<div style="font-size:12.5px;color:var(--ink-2)">Exclu : ${esc(p.exMode==='out'?'manuellement':p.autoEx)}</div>`;
   if(p.dupGroup){ h+=`<div style="font-size:12.5px"><b>Mesures multiples :</b> ${p.dupMembers.map(q=>`<button class="btn small" data-keep="${esc(q.uid)}" ${q.ex?'':'aria-pressed="true"'} title="Garder ce point">${esc(q.id)} · ${q.res?mm(q.res.d)+' mm':''}</button>`).join(' ')}</div>`; }
@@ -1830,7 +1977,10 @@ function renderDetail(){
 }
 $('#detail').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
-  if(b.dataset.close!=null){ S.sel.clear(); refreshSel(); return; }
+  if(b.dataset.close!=null){ S.sel.clear(); S.pickLines=null; setPickCursor(); refreshSel(); return; }
+  if(b.dataset.lnpick!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); S.pickLines = S.pickLines===p.uid ? null : p.uid; S.pickPin=false; S.pickAxis=false; setPickCursor(); renderDetail(); renderPins(); if(S.pickLines) toast('Cliquez la ou les lignes autour du point (Échap pour terminer)'); return; }
+  if(b.dataset.lnclr!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); p.lines=[]; S.pickLines=null; setPickCursor(); recompute(); return; }
+  if(b.dataset.lndel!=null){ const p=ALL.find(q=>S.sel.has(q.uid)); p.lines.splice(+b.dataset.lndel,1); recompute(); return; }
   if(b.dataset.tax){ const p=ALL.find(q=>S.sel.has(q.uid)); const id=b.dataset.tax; p.axes = p.axes.includes(id) ? p.axes.filter(i=>i!==id) : [...p.axes,id]; recompute(); return; }
   if(b.dataset.bulk==='rep1'||b.dataset.bulk==='rep0'){ for(const p of ALL) if(S.sel.has(p.uid)) p.rep=b.dataset.bulk==='rep1'; toast(b.dataset.bulk==='rep1'?'Ajoutés au rapport':'Retirés du rapport'); recompute(); return; }
   if(b.dataset.bulk==='axauto'){ let n=0; for(const p of ALL) if(S.sel.has(p.uid)){ const ids=autoAxes(p,S.axisMax); if(ids.length){p.axes=ids;n++;} } toast(n+' point(s) liés aux axes'); recompute(); return; }
@@ -1845,6 +1995,7 @@ $('#detail').addEventListener('change',e=>{
   if(t.id==='dMeth'){ sel[0].method=t.value||null; recompute(); }
   if(t.id==='dLay'){ sel[0].layer=t.value||null; recompute(); }
   if(t.id==='dNote'){ sel[0].note=t.value; persist(); }
+  if(t.dataset.lnoff!=null){ const l=sel[0].lines[+t.dataset.lnoff]; const v=parseFloat(String(t.value).replace(',','.')); if(l){ l.off=isFinite(v)?Math.abs(v):0; recompute(); } }
   if(t.id==='dRep'){ sel[0].rep=t.checked; recompute(); }
   if(t.id==='bulkMeth' && t.value){ for(const p of sel) p.method= t.value==='code'?null:t.value; recompute(); }
   if(t.id==='bulkLay' && t.value){ for(const p of sel) p.layer= t.value==='code'?null:t.value; recompute(); }
@@ -1891,14 +2042,14 @@ window.addEventListener('drop',e=>{ e.preventDefault(); dragDepth=0; $('#drop').
 /* ============================================================
    Barre d'outils, onglets, mode 2D/3D
    ============================================================ */
-document.querySelector('.tabs').addEventListener('click',e=>{ const t=e.target.closest('.tab'); if(!t) return; S.tab=t.dataset.tab; for(const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', b===t); for(const n of ['codes','points','axes','report','layers']) $('#pane-'+n).hidden = n!==S.tab; store('tab',S.tab); });
+document.querySelector('.tabs').addEventListener('click',e=>{ const t=e.target.closest('.tab'); if(!t) return; S.tab=t.dataset.tab; for(const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', b===t); for(const n of ['rules','codes','points','axes','report','layers']) $('#pane-'+n).hidden = n!==S.tab; store('tab',S.tab); });
 function setMode(m){ S.mode=m; $('#m2d').setAttribute('aria-pressed',m==='2D'); $('#m3d').setAttribute('aria-pressed',m==='3D'); store('mode',m); recompute(); }
 $('#m2d').onclick=()=>setMode('2D'); $('#m3d').onclick=()=>setMode('3D');
 $('#bFit').onclick=()=>fit();
 $('#bBox').onclick=()=>{ S.boxMode=!S.boxMode; $('#bBox').setAttribute('aria-pressed',S.boxMode); };
 $('#bVec').onclick=()=>{ S.vec=!S.vec; $('#bVec').setAttribute('aria-pressed',S.vec); draw(); };
 $('#bLbl').onclick=()=>{ S.labels=!S.labels; $('#bLbl').setAttribute('aria-pressed',S.labels); draw(); };
-window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ S.sel.clear(); refreshSel(); } });
+window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(S.pickLines||S.pickPin){ S.pickLines=null; S.pickPin=false; setPickCursor(); renderDetail(); renderPins(); return; } S.sel.clear(); refreshSel(); } });
 new ResizeObserver(resize).observe(wrap);
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw); }catch(_){}
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -1962,7 +2113,13 @@ function loadExample(){
    Lecture : boîte 01_TRAITEMENT, 00_LEVES_A_TRAITER et 01_LEVES\00_TERRAINS du contrat, plans DXF du contrat.
    Écriture : <contrat>\02_IMPLANTATION\04_VALIDATION (dossier .json partagé, rapports).
    ============================================================ */
-const MANDAT={root:null, contrat:null, cdir:null, scan:null};
+const MANDAT={root:null, contrat:null, cdir:null, scan:null, ref:null};
+// reference.json (page Administration) : 01_TRAITEMENT\_SYSTEME\reference.json du dossier des contrats
+async function mandatLoadRef(){
+  MANDAT.ref=null;
+  try{ const d=await subDir(MANDAT.root,['01_TRAITEMENT','_SYSTEME']); MANDAT.ref=JSON.parse(await (await (await d.getFileHandle('reference.json')).getFile()).text()); }catch(_){}
+  return MANDAT.ref;
+}
 const RE_CONTRAT=/^(AN-\d{2}-\d{3}|MA-\d{2}-\d{3,4})(?=$|[_ ])/i;
 const DEPOT='01_TRAITEMENT', VALID_PATH=['02_IMPLANTATION','04_VALIDATION'];
 const isLeveName=n=>/\.(txt|csv)$/i.test(n) && !/^(rapport_|controle_)/i.test(n);
@@ -2072,6 +2229,7 @@ async function mandatOpen(){
     for(const i of mSel.leves) files.push(await sc.leves[i].h.getFile());
   }catch(e){ toast('Lecture impossible : '+e.message+' (fichier OneDrive non téléchargé ?)'); return; }
   MANDAT.contrat=sc.contrat; MANDAT.cdir=sc.cdir; store('mandat',sc.contrat);
+  await mandatLoadRef();
   if(mSel.replace && mSel.leves.size){ S.files=[]; S.sel.clear(); }
   if(!S.rep.mandat){ const m=sc.contrat.match(RE_CONTRAT); if(m) S.rep.mandat=m[1].toUpperCase(); store('rep',S.rep); }
   $('#mmodal').hidden=true;
@@ -2114,19 +2272,27 @@ $('#mandatBody').addEventListener('change',async e=>{
    validation.json est écrit en dernier : il déclenche l'avis Power Automate.
    ============================================================ */
 const DEST_FILE='_destinataires.json', ROLES_DEST=['Chef arpenteur','Calculateur','Autre'];
-const VAL={dest:null, off:new Set(), loadedFor:null, busy:false};
+const VAL={dest:null, off:new Set(), loadedFor:null, busy:false, last:''};
 const isMail=s=>/^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/.test(String(s||'').trim());
 const cleanName=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9#-]+/g,'_').replace(/^_+|_+$/g,'');
 const yymmdd=d=>String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+/* Clé du levé, même règle que la Gestion des levés : NDA-001 (16 car. : AAMMJJ + SECT 4 + type 1 + NAT 3 + SS 2)
+   ou longueur du gabarit d'un contrat à nomenclature du client (reference.json → contrats[].nomenclature.gabarit, ex. REM 15 car.),
+   suivie d'un suffixe facultatif (« _modif », « -modif », « _MON »…). Le dossier porte le nom tel que reçu (client ou NDA). */
+function leveKeyLengths(){
+  const L=new Set([16]);
+  for(const c of (MANDAT.ref&&MANDAT.ref.contrats)||[]){ const g=c&&c.nomenclature&&c.nomenclature.gabarit; if(Array.isArray(g)&&g.length){ const n=g.reduce((s,x)=>s+(+x[1]||0),0); if(n>6) L.add(n); } }
+  return [...L].sort((a,b)=>b-a);
+}
 function leveKeyOf(name){
-  const b=name.replace(/\.[^.]+$/,'');
-  const m=b.match(/^(\d{6}[A-Z0-9]{4}#[0-9][A-Z]{3}[A-Z0-9]{2})/i);
-  return m? m[1].toUpperCase() : yymmdd(new Date())+'_'+cleanName(b);
+  const b=String(name).replace(/^.*[\\/]/,'').replace(/\.[^.]+$/,'').toUpperCase().trim();
+  for(const L of leveKeyLengths()){ const m=b.match(new RegExp('^([A-Z0-9]{'+L+'})([-_ ].*)?$')); if(m) return m[1]; }
+  return cleanName(b)||yymmdd(new Date())+'_LEVE';
 }
 function validationName(){
+  // plusieurs levés : le dossier prend le nom du premier (les autres sont listés dans validation.json)
   const on=S.files.filter(f=>f.on); if(!on.length) return null;
-  const k=leveKeyOf(on[0].name);
-  return on.length>1 ? k+'_PLUS'+(on.length-1) : k;
+  return leveKeyOf(on[0].name);
 }
 function repSummary(){
   const pts=repPoints(); const rows=pts.flatMap(p=>refRows(p).map(r=>({p,r})));
@@ -2139,7 +2305,7 @@ async function destLoad(){
   if(VAL.loadedFor===MANDAT.contrat && VAL.dest) return;
   let d=null; try{ const v=await subDir(MANDAT.cdir,VALID_PATH); d=JSON.parse(await (await (await v.getFileHandle(DEST_FILE)).getFile()).text()); }catch(_){}
   VAL.dest=(d&&Array.isArray(d.liste))? d.liste.filter(x=>x&&isMail(x.courriel)) : [];
-  VAL.loadedFor=MANDAT.contrat; VAL.off=new Set();
+  VAL.loadedFor=MANDAT.contrat; VAL.off=new Set(); VAL.last='';
 }
 async function destSave(){
   const data={format:'destinataires-validation', formatVersion:1, contrat:MANDAT.contrat, maj:new Date().toISOString(), par:S.rep.arpenteur||'', liste:VAL.dest};
@@ -2151,10 +2317,11 @@ function validationHTML(){
   const L=VAL.dest||[];
   const sel=L.filter(x=>!VAL.off.has(x.courriel.toLowerCase()));
   return `<div class="sect valbox"><h4>Validation · ${esc(MANDAT.contrat)}</h4>
-    <p class="help">Dépôt : <span class="mono">02_IMPLANTATION\\04_VALIDATION\\${esc(nm||'…')}</span> (rapport HTML, CSV et validation.json). Les destinataires cochés reçoivent l'avis par Power Automate, une fois le flux en place.</p>
+    <p class="help">Dépôt : <span class="mono">02_IMPLANTATION\\04_VALIDATION\\${esc(nm||'…')}</span> (rapport HTML, CSV et validation.json). L'outil n'envoie aucun courriel : les destinataires cochés sont inscrits dans validation.json pour l'avis Power Automate (flux à mettre en place).</p>
     <div class="dlist">${L.map(x=>`<label class="drow"><input type="checkbox" data-dsel="${esc(x.courriel)}" ${VAL.off.has(x.courriel.toLowerCase())?'':'checked'}><span><b>${esc(x.nom||x.courriel)}</b> <span class="ct">${esc(x.role||'')}</span><br><span class="mono ct">${esc(x.courriel)}</span></span><button class="x" data-drm="${esc(x.courriel)}" title="Retirer de la liste du contrat">×</button></label>`).join('')||'<p class="help">Aucun destinataire pour ce contrat. Ajoutez le chef arpenteur et le calculateur ; la liste est gardée pour le contrat.</p>'}</div>
     <div class="dadd"><input type="text" id="vd-nom" placeholder="Nom"><input type="text" id="vd-mail" placeholder="courriel@arpentnord.com"><select id="vd-role">${ROLES_DEST.map(r=>`<option>${r}</option>`).join('')}</select><button class="btn small" data-dadd="1">Ajouter</button></div>
-    <div class="actions"><button class="btn primary" id="bValider" ${rp&&nm&&!VAL.busy?'':'disabled'}>Déposer la validation${sel.length?` et aviser (${sel.length})`:''}</button></div>
+    <div class="actions"><button class="btn primary" id="bValider" ${rp&&nm&&!VAL.busy?'':'disabled'}>Déposer la validation${sel.length?` · ${sel.length} destinataire${sel.length>1?'s':''}`:''}</button></div>
+    ${VAL.last?`<p class="help" role="status">${VAL.last}</p>`:''}
     ${!rp?'<p class="help">Choisissez d\'abord les points du rapport.</p>':''}${!S.rep.arpenteur?'<p class="help">Inscrivez votre nom dans « Préparé par ».</p>':''}
   </div>`;
 }
@@ -2163,10 +2330,11 @@ async function deposerValidation(){
   if(!S.rep.arpenteur){ toast('Inscrivez votre nom dans « Préparé par »'); const f=$('#rf-arpenteur'); if(f) f.focus(); return; }
   const nm=validationName(); if(!nm){ toast('Aucun levé ouvert'); return; }
   const dest=(VAL.dest||[]).filter(x=>!VAL.off.has(x.courriel.toLowerCase()));
-  if(!dest.length && !confirm('Aucun destinataire coché : la validation sera déposée sans avis. Continuer ?')) return;
+  if(!dest.length && !confirm('Aucun destinataire coché : validation.json ne nommera personne à aviser. Continuer ?')) return;
   VAL.busy=true; renderReport();
   try{
     if(!(await mandatPermission(true))) throw new Error('accès refusé');
+    let created=false; try{ await subDir(MANDAT.cdir,VALID_PATH); }catch(_){ created=true; }
     const v=await subDir(MANDAT.cdir,VALID_PATH,true);
     let folder=nm, k=2; while(true){ try{ await v.getDirectoryHandle(folder); folder=nm+'-'+(k++); }catch(_){ break; } }
     const d=await v.getDirectoryHandle(folder,{create:true});
@@ -2182,7 +2350,7 @@ async function deposerValidation(){
       statut:'À approuver', contrat:MANDAT.contrat, dossier_no:S.rep.mandat||'', projet:S.rep.projet||'', lieu:S.rep.lieu||'',
       validation:folder, chemin:[MANDAT.contrat,...VALID_PATH,folder].join('/'),
       rapport_html:base+'.html', rapport_csv:base+'.csv',
-      plan:S.dxf?S.dxf.name:'', leves:S.files.filter(f=>f.on).map(f=>f.name),
+      leve:nm, plan:S.dxf?S.dxf.name:'', leves:S.files.filter(f=>f.on).map(f=>f.name),
       arpenteur:S.rep.arpenteur, date:now.toISOString(), date_locale:now.toLocaleString('fr-CA'),
       mode:S.mode, tolerance_plan_mm:+(S.tol*1000).toFixed(1), tolerance_z_mm:S.mode==='3D'?+(S.tolZ*1000).toFixed(1):null,
       resultats:sm, remarques:S.rep.notes||'',
@@ -2191,7 +2359,9 @@ async function deposerValidation(){
       objet:`Validation d'implantation ${folder} – ${MANDAT.contrat} – ${sm.non_conformes?sm.non_conformes+' non conforme(s)':'conforme'}`
     };
     await put('validation.json', JSON.stringify(val,null,1));
-    toast('Validation déposée : '+[MANDAT.contrat,...VALID_PATH,folder].join('\\')+(dest.length?' · avis à '+dest.length+' destinataire(s)':''));
+    const chemin=[MANDAT.contrat,...VALID_PATH,folder].join('\\');
+    VAL.last=`Validation déposée dans <b class="mono">${esc(chemin)}</b>${created?' (dossier <b>02_IMPLANTATION\\04_VALIDATION</b> créé : il manquait au contrat)':''}. Aucun courriel n'a été envoyé par l'outil${dest.length?` : ${dest.length} destinataire${dest.length>1?'s':''} inscrit${dest.length>1?'s':''} dans validation.json pour l'avis Power Automate`:''}.`;
+    toast('Validation déposée : '+chemin+(created?' · dossier 04_VALIDATION créé':''));
   }catch(e){ toast('Dépôt impossible : '+e.message); }
   VAL.busy=false; renderReport();
 }
